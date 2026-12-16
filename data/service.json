@@ -1,0 +1,82 @@
+{
+  "service": "grantpulse",
+  "base_url": "https://grants.listingrail.com",
+  "measured_at": "2026-12-16",
+  "measured": {
+    "open_grants": 306,
+    "closing_soon_30d": 19,
+    "active_agencies": 37,
+    "last_ingest_at": "2026-12-15T23:11:27+00:00"
+  },
+  "endpoints": {
+    "search": "/api/grants",
+    "export_json": "/api/grants/export.json",
+    "export_csv": "/api/grants/export.csv",
+    "stats": "/api/stats",
+    "health": "/health",
+    "llms_txt": "/llms.txt",
+    "mcp_server_card": "/.well-known/mcp/server-card.json"
+  },
+  "openapi_spec": "/openapi.json",
+  "pricing_plans": {
+    "solo": {
+      "price_usd": 79.0,
+      "interval": "month",
+      "seats": 1,
+      "monthly_equivalent_usd": 79.0,
+      "annual_savings_usd": 0.0
+    },
+    "team": {
+      "price_usd": 149.0,
+      "interval": "month",
+      "seats": 5,
+      "monthly_equivalent_usd": 149.0,
+      "annual_savings_usd": 0.0
+    },
+    "solo_annual": {
+      "price_usd": 790.0,
+      "interval": "year",
+      "seats": 1,
+      "monthly_equivalent_usd": 65.83,
+      "annual_savings_usd": 158.0
+    },
+    "team_annual": {
+      "price_usd": 1490.0,
+      "interval": "year",
+      "seats": 5,
+      "monthly_equivalent_usd": 124.17,
+      "annual_savings_usd": 298.0
+    }
+  },
+  "eligibility_options": [
+    {
+      "value": "nonprofit-501c3",
+      "label": "501(c)(3) Nonprofit"
+    },
+    {
+      "value": "small-business-sbir",
+      "label": "Small Business / SBIR"
+    },
+    {
+      "value": "state-local-gov",
+      "label": "State & Local Gov"
+    },
+    {
+      "value": "higher-ed",
+      "label": "Higher Education"
+    },
+    {
+      "value": "healthcare",
+      "label": "Healthcare"
+    },
+    {
+      "value": "tribal",
+      "label": "Tribal Gov / Org"
+    }
+  ],
+  "free_tier": {
+    "api_key_required": false,
+    "export_rows_without_key": 25,
+    "search_page_max": 200
+  }
+}

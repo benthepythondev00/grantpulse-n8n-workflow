@@ -1,0 +1,345 @@
+{
+  "name": "Send new US federal grants digest to Slack and Sheets",
+  "nodes": [
+    {
+      "name": "Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        -360
+      ],
+      "parameters": {
+        "width": 580,
+        "height": 430,
+        "content": "## New US federal grants digest\n\nRuns the [GrantPulse](https://grants.listingrail.com) US federal grant API on a schedule, keeps only unseen grant IDs, and sends a deadline-ordered digest to Slack plus normalized Google Sheets rows.\n\n**Who it is for:** 501(c)(3) nonprofit grant writers, grant consultancies, university research offices, SBIR startups and civic data teams watching federal funding opportunities.\n\n**How it works:** set your keyword, eligibility, deadline window and agency filters below, optionally add a GrantPulse subscriber API key, run once to confirm rows, then activate the schedule. Seen grant IDs live in n8n workflow static data for 30 days, so no database is needed.\n\n**Requirements:** none on the free public tier (up to 25 export rows per call without a key and public search). Solo ($79/mo or $790/yr) and Team ($149/mo or $1,490/yr) subscribers can paste their `X-API-Key` in **Set search settings** for higher limits. Replace the Slack webhook and Google Sheet placeholders before activating. Keep the Grants.gov and USAspending attribution lines in any shared report."
+      }
+    },
+    {
+      "name": "Configure your search",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        -340
+      ],
+      "parameters": {
+        "width": 360,
+        "height": 260,
+        "content": "### 1. Configure your search\nEdit **Set search settings**. `q` is a keyword such as `education` or `clinical trials` (leave empty for all grants). `eligibility` accepts `nonprofit-501c3`, `small-business-sbir`, `state-local-gov`, `higher-ed`, `healthcare` or `tribal`. `closingWithinDays` keeps grants closing within 1 to 365 days (0 disables it). `minCeiling` keeps grants with an award ceiling at or above the value (0 disables it). `minAgencyMedian` drops grants whose USAspending agency median is below the value. `sort` accepts `close_date`, `ceiling_desc` or `newest`. `limit` accepts 1 to 200 values on the public endpoint (larger previews need the GitHub Action runner or your key)."
+      }
+    },
+    {
+      "name": "Daily schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -430,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Set search settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -170,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "gp-a01-setting",
+              "name": "q",
+              "value": "education",
+              "type": "string"
+            },
+            {
+              "id": "gp-a02-setting",
+              "name": "eligibility",
+              "value": "nonprofit-501c3",
+              "type": "string"
+            },
+            {
+              "id": "gp-a03-setting",
+              "name": "category",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "gp-a04-setting",
+              "name": "agency",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "gp-a05-setting",
+              "name": "closingWithinDays",
+              "value": 60,
+              "type": "number"
+            },
+            {
+              "id": "gp-a06-setting",
+              "name": "minCeiling",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "gp-a07-setting",
+              "name": "sort",
+              "value": "close_date",
+              "type": "string"
+            },
+            {
+              "id": "gp-a08-setting",
+              "name": "limit",
+              "value": 25,
+              "type": "number"
+            },
+            {
+              "id": "gp-a09-setting",
+              "name": "minAgencyMedian",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "gp-a10-setting",
+              "name": "apiKey",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "gp-a11-setting",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOUR/WEBHOOK",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Optional API key",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        120,
+        -340
+      ],
+      "parameters": {
+        "width": 360,
+        "height": 210,
+        "content": "### 2. Optional API key\nThe public search endpoint works without a key. For subscriber limits, paste your GrantPulse `X-API-Key` into the `apiKey` field in **Set search settings** (or keep it in an n8n credential and move it there). The workflow sends it as the `X-API-Key` header to `https://grants.listingrail.com/api/grants`. Never commit a real key to the workflow JSON. Get a key at https://grants.listingrail.com/federal-grant-alerts-api."
+      }
+    },
+    {
+      "name": "Run GrantPulse search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        100,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://grants.listingrail.com/api/grants?' + [['q', $json.q], ['eligibility', $json.eligibility], ['category', $json.category], ['agency', $json.agency], ['closing_within_days', $json.closingWithinDays], ['min_ceiling', $json.minCeiling], ['sort', $json.sort], ['limit', $json.limit]].filter(([key, value]) => value !== '' && value !== null && value !== undefined && !((key === 'min_ceiling' || key === 'closing_within_days') && Number(value) === 0)).map(([key, value]) => encodeURIComponent(key) + '=' + encodeURIComponent(value)).join('&') }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $json.apiKey }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "name": "Keep only new grants",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        370,
+        -340
+      ],
+      "parameters": {
+        "width": 430,
+        "height": 210,
+        "content": "### 3. Keep only new grants\nThe Code node unwraps `items` from the API response, drops grant IDs seen in the last 30 days, applies `minAgencyMedian`, normalizes eligibility and USAspending median fields, sorts by days to close then median, and builds the digest. If nothing is new it returns no items, so Slack and Sheets are skipped."
+      }
+    },
+    {
+      "name": "Keep new grants and build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        370,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const settings = $('Set search settings').first().json;\nconst input = $input.all().map((item) => item.json);\nconst rows = [];\nfor (const entry of input) {\n  if (Array.isArray(entry)) {\n    for (const row of entry) rows.push(row);\n  } else if (entry && Array.isArray(entry.items)) {\n    for (const row of entry.items) rows.push(row);\n  } else if (entry && typeof entry === 'object') {\n    rows.push(entry);\n  }\n}\nconst staticData = $getWorkflowStaticData('global');\nconst seen = staticData.grantpulseSeen && typeof staticData.grantpulseSeen === 'object' ? staticData.grantpulseSeen : {};\nconst cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;\nfor (const [id, ts] of Object.entries(seen)) {\n  if (!ts || ts < cutoff) delete seen[id];\n}\nconst clean = (value) => value === null || value === undefined ? '' : String(value).trim();\nconst toNumber = (value) => {\n  if (value === null || value === undefined || value === '') return null;\n  const n = Number(value);\n  return Number.isFinite(n) ? n : null;\n};\nconst minAgencyMedian = Number.isFinite(Number(settings.minAgencyMedian)) ? Number(settings.minAgencyMedian) : 0;\nconst fresh = [];\nfor (const row of rows) {\n  if (!row || typeof row !== 'object') continue;\n  const id = clean(row.id || row.grant_id);\n  if (!id || seen[id]) continue;\n  const median = toNumber(row.agency_historical_median);\n  if (minAgencyMedian > 0 && (median === null || median < minAgencyMedian)) continue;\n  seen[id] = Date.now();\n  fresh.push(row);\n}\nstaticData.grantpulseSeen = seen;\nif (!fresh.length) return [];\nconst normalize = (row) => {\n  const tags = (Array.isArray(row.eligibility_tags) ? row.eligibility_tags : []).map(clean).filter(Boolean);\n  const cfda = (Array.isArray(row.cfda_list) ? row.cfda_list : []).map(clean).filter(Boolean);\n  return {\n    grant_id: clean(row.id || row.grant_id),\n    opp_number: clean(row.opp_number),\n    title: clean(row.title) || 'Untitled grant',\n    agency_name: clean(row.agency_name) || 'Unknown agency',\n    agency_slug: clean(row.agency_slug),\n    category_name: clean(row.category_name),\n    eligibility_tags: tags,\n    eligibility_text: tags.join(', '),\n    award_ceiling: toNumber(row.award_ceiling),\n    award_floor: toNumber(row.award_floor),\n    estimated_funding: toNumber(row.estimated_funding),\n    agency_historical_median: toNumber(row.agency_historical_median),\n    close_date: clean(row.close_date),\n    days_until_close: Number.isFinite(Number(row.days_until_close)) ? Math.trunc(Number(row.days_until_close)) : 0,\n    closing_soon: row.closing_soon === true,\n    cost_sharing: row.cost_sharing === true,\n    cfda_list: cfda,\n    cfda_text: cfda.join('; '),\n    official_url: clean(row.official_url),\n    synopsis: clean(row.synopsis),\n    updated_at: clean(row.updated_at),\n  };\n};\nconst grants = fresh\n  .map(normalize)\n  .sort((a, b) => a.days_until_close - b.days_until_close || (b.agency_historical_median ?? -1) - (a.agency_historical_median ?? -1) || a.title.toLowerCase().localeCompare(b.title.toLowerCase()));\nconst money = (value) => value === null || value === undefined ? '' : '$' + Math.round(value).toLocaleString('en-US');\nconst lines = grants.map((grant, index) => {\n  const details = [grant.agency_name || 'Unknown agency'];\n  if (grant.close_date) {\n    const days = grant.days_until_close;\n    details.push(`closes ${grant.close_date} (${days} ${Math.abs(days) === 1 ? 'day' : 'days'} left)`);\n  }\n  if (grant.agency_historical_median !== null) details.push(`agency median ${money(grant.agency_historical_median)}`);\n  if (grant.award_ceiling !== null) details.push(`ceiling ${money(grant.award_ceiling)}`);\n  if (grant.eligibility_text) details.push(`eligible: ${grant.eligibility_text}`);\n  return `${index + 1}. ${grant.title}\\n${details.join(' | ')}\\n${grant.official_url}`;\n});\nconst scopeParts = [];\nif (clean(settings.q)) scopeParts.push(`q ${clean(settings.q)}`);\nif (clean(settings.eligibility)) scopeParts.push(`eligibility ${clean(settings.eligibility)}`);\nif (clean(settings.category)) scopeParts.push(`category ${clean(settings.category)}`);\nif (clean(settings.agency)) scopeParts.push(`agency ${clean(settings.agency)}`);\nconst closingDays = Number(settings.closingWithinDays);\nif (Number.isFinite(closingDays) && closingDays > 0) scopeParts.push(`closing within ${Math.trunc(closingDays)} days`);\nconst minCeiling = Number(settings.minCeiling);\nif (Number.isFinite(minCeiling) && minCeiling > 0) scopeParts.push(`min ceiling ${money(minCeiling)}`);\nif (minAgencyMedian > 0) scopeParts.push(`min agency median ${money(minAgencyMedian)}`);\nscopeParts.push(`sort ${clean(settings.sort) || 'close_date'}`);\nconst scope = scopeParts.join(' | ');\nconst plural = grants.length === 1 ? 'grant' : 'grants';\nconst digest = `GrantPulse grants: ${grants.length} new ${plural} (${scope})\\n\\n${lines.join('\\n\\n')}\\n\\nPowered by GrantPulse: https://grants.listingrail.com`;\nreturn [{ json: { count: grants.length, subject: `GrantPulse monitor: ${grants.length} new ${plural}`, digest, slackWebhookUrl: settings.slackWebhookUrl, grants, query: { q: clean(settings.q), eligibility: clean(settings.eligibility), category: clean(settings.category), agency: clean(settings.agency), closingWithinDays: Number.isFinite(closingDays) ? Math.trunc(closingDays) : 0, minCeiling: Number.isFinite(minCeiling) ? minCeiling : 0, sort: clean(settings.sort) || 'close_date', limit: Number(settings.limit) || 25 } } }];"
+      }
+    },
+    {
+      "name": "Send Slack digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": {{ JSON.stringify($json.subject + \"\\n\\n\" + $json.digest) }}\n}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "name": "Split grant rows",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        720,
+        120
+      ],
+      "parameters": {
+        "fieldToSplitOut": "grants",
+        "options": {}
+      }
+    },
+    {
+      "name": "Append to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1000,
+        120
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Federal Grants"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Deliver the digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        300
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 170,
+        "content": "### 4. Deliver the digest\nReplace the Slack webhook URL in **Set search settings** and the Google Sheet ID on **Append to Google Sheets**. Both destinations receive the same new grants; disable either node if you only need one. Every digest ends with `Powered by GrantPulse: https://grants.listingrail.com` and links the official Grants.gov opportunity page."
+      }
+    }
+  ],
+  "connections": {
+    "Daily schedule": {
+      "main": [
+        [
+          {
+            "node": "Set search settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set search settings": {
+      "main": [
+        [
+          {
+            "node": "Run GrantPulse search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run GrantPulse search": {
+      "main": [
+        [
+          {
+            "node": "Keep new grants and build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep new grants and build digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split grant rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split grant rows": {
+      "main": [
+        [
+          {
+            "node": "Append to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "grantpulse-grant-monitor-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

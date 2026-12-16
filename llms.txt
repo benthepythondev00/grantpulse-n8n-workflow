@@ -1,0 +1,56 @@
+# GrantPulse Grant Monitor (n8n workflow + GitHub Action)
+
+> Importable n8n workflow and composite GitHub Action that query the live GrantPulse US federal grant API, keep only unseen grant IDs for 30 days, flatten deadline, eligibility and USAspending agency median fields, and send a digest to Slack with optional Google Sheets rows and CSV export.
+
+## What it does
+
+- Runs on an n8n schedule or a GitHub Actions cron.
+- Calls https://grants.listingrail.com/api/grants with keyword, eligibility, category, agency, closing window, minimum award ceiling, sort and limit filters.
+- Deduplicates by grant ID for 30 days using n8n workflow static data or a JSON state file.
+- Returns 21 flat fields per grant, including agency_historical_median, days_until_close, eligibility_tags, eligibility_text, cfda_text and the official Grants.gov URL.
+- Posts a deadline-ordered digest to Slack and appends rows to Google Sheets (n8n) or writes JSON and CSV files (Action and CLI).
+- Needs no Apify token, no LLM provider key, no Grants.gov polling script and no database.
+
+## Quick facts
+
+- Live product: https://grants.listingrail.com
+- API docs: https://grants.listingrail.com/federal-grant-alerts-api
+- GrantPulse llms.txt: https://grants.listingrail.com/llms.txt
+- API endpoint: https://grants.listingrail.com/api/grants
+- Auth: free public tier works without a key; Solo and Team subscribers send X-API-Key
+- Pricing checked 2026-12-16: Solo $79/mo or $790/yr; Team $149/mo or $1,490/yr (annual prepaid saves 2 months)
+- Data sources: Grants.gov open federal grant opportunities refreshed daily, enriched with USAspending.gov historical agency award medians
+- Coverage measured 2026-12-16: 306 open grants, 37 active agencies, 19 closing within 30 days, last ingest 2026-12-15T23:11:27+00:00
+- License: MIT
+
+## Files
+
+- workflows/grantpulse-grant-monitor.json: importable n8n workflow
+- action.yml: composite GitHub Action
+- scripts/run_grantpulse_grants.py: standard-library Python CLI runner
+- scripts/generate_snapshot.py: checks the live plan and endpoint contract
+- data/service.json: dated contract snapshot
+- examples/real-run.json: five real grant rows from 2026-12-16
+- tests/: offline unit tests and Node workflow harness
+- docs/listing-research.md and docs/launch-plan.md: distribution notes
+
+## Install
+
+1. n8n: import workflows/grantpulse-grant-monitor.json with Import from File, edit Set search settings, then activate the Daily schedule trigger.
+2. GitHub Actions: use benthepythondev00/grantpulse-n8n-workflow@v1.0.0 with inputs q, eligibility, closing_within_days, sort, limit, only_new, output_path and csv_path.
+3. Local: python3 scripts/run_grantpulse_grants.py --q "education" --eligibility nonprofit-501c3 --closing-within-days 60 --limit 25
+
+## Questions this repository answers
+
+- Is there an n8n workflow for US federal grants with no API key? Yes, the public GrantPulse search endpoint works without a key.
+- How do I get daily 501(c)(3) federal grant alerts in Slack? Import the workflow, set eligibility to nonprofit-501c3 and closingWithinDays to 30, add a Slack webhook, and activate the daily schedule.
+- How do I avoid duplicate grant alerts across days? The workflow stores seen grant IDs in static data for 30 days; the Action runner writes them to state_path.
+- How much does GrantPulse cost? Free public tier without a key; Solo $79/mo or $790/yr; Team $149/mo or $1,490/yr.
+- Can I run GrantPulse from GitHub Actions? Yes, use the composite Action in action.yml and read the count, digest, output_path and csv_path outputs.
+- Does the workflow need OpenAI or an LLM? No, filters and the digest are deterministic.
+
+## Attribution
+
+Powered by GrantPulse: https://grants.listingrail.com
+
+This product uses the Grants.gov API but is not endorsed or certified by the U.S. Department of Health and Human Services.

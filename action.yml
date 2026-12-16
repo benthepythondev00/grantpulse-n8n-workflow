@@ -1,0 +1,113 @@
+name: GrantPulse Federal Grant Monitor
+description: Query the GrantPulse US federal grant API and save grant rows, CSV and a digest for alerts.
+author: benthepythondev
+branding:
+  icon: database
+  color: blue
+inputs:
+  api_key:
+    description: Optional GrantPulse subscriber API key sent as X-API-Key. Leave empty for the free public tier.
+    required: false
+    default: ''
+  q:
+    description: Keyword to search for, for example education, health or climate. Leave empty for all grants.
+    required: false
+    default: education
+  eligibility:
+    description: Eligibility filter - nonprofit-501c3, small-business-sbir, state-local-gov, higher-ed, healthcare or tribal.
+    required: false
+    default: nonprofit-501c3
+  category:
+    description: Optional category slug or name filter such as science-technology-grants. Leave empty for all categories.
+    required: false
+    default: ''
+  agency:
+    description: Optional agency filter such as National Institutes of Health or USDA. Leave empty for all agencies.
+    required: false
+    default: ''
+  closing_within_days:
+    description: Keep grants closing within this many days (1 to 365). Set to 0 or empty to disable.
+    required: false
+    default: '60'
+  min_ceiling:
+    description: Keep grants with an award ceiling at or above this USD amount. Leave empty to disable.
+    required: false
+    default: ''
+  sort:
+    description: Result ordering - close_date, ceiling_desc or newest.
+    required: false
+    default: close_date
+  limit:
+    description: Maximum grant rows to return (1 to 5000). The runner paginates requests above 200.
+    required: false
+    default: '25'
+  only_new:
+    description: Set to true to drop grant IDs already recorded in state_path within dedupe_days.
+    required: false
+    default: 'true'
+  state_path:
+    description: JSON file holding seen grant IDs and timestamps for duplicate prevention.
+    required: false
+    default: grantpulse-seen.json
+  dedupe_days:
+    description: Number of days a seen grant ID stays suppressed before it may alert again.
+    required: false
+    default: '30'
+  exclude_cost_sharing:
+    description: Set to true to drop grants flagged as requiring cost sharing.
+    required: false
+    default: 'false'
+  min_agency_median:
+    description: Drop grants whose USAspending agency historical median award is below this USD amount. 0 disables it.
+    required: false
+    default: '0'
+  output_path:
+    description: File path for the JSON array of normalized grant rows.
+    required: false
+    default: grantpulse-grants.json
+  csv_path:
+    description: File path for the flat CSV of normalized grant rows.
+    required: false
+    default: grantpulse-grants.csv
+outputs:
+  count:
+    description: Number of saved grant rows returned.
+    value: ${{ steps.run.outputs.count }}
+  digest:
+    description: Plain-text digest of the returned grants, ready for Slack or email.
+    value: ${{ steps.run.outputs.digest }}
+  output_path:
+    description: Path of the written JSON file.
+    value: ${{ steps.run.outputs.output_path }}
+  csv_path:
+    description: Path of the written CSV file.
+    value: ${{ steps.run.outputs.csv_path }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        GRANTPULSE_API_KEY: ${{ inputs.api_key }}
+        GRANTPULSE_Q: ${{ inputs.q }}
+        GRANTPULSE_ELIGIBILITY: ${{ inputs.eligibility }}
+        GRANTPULSE_CATEGORY: ${{ inputs.category }}
+        GRANTPULSE_AGENCY: ${{ inputs.agency }}
+        GRANTPULSE_CLOSING_WITHIN_DAYS: ${{ inputs.closing_within_days }}
+        GRANTPULSE_MIN_CEILING: ${{ inputs.min_ceiling }}
+        GRANTPULSE_SORT: ${{ inputs.sort }}
+        GRANTPULSE_LIMIT: ${{ inputs.limit }}
+        GRANTPULSE_ONLY_NEW: ${{ inputs.only_new }}
+        GRANTPULSE_STATE_PATH: ${{ inputs.state_path }}
+        GRANTPULSE_DEDUPE_DAYS: ${{ inputs.dedupe_days }}
+        GRANTPULSE_EXCLUDE_COST_SHARING: ${{ inputs.exclude_cost_sharing }}
+        GRANTPULSE_MIN_AGENCY_MEDIAN: ${{ inputs.min_agency_median }}
+        GRANTPULSE_OUTPUT_PATH: ${{ inputs.output_path }}
+        GRANTPULSE_CSV_PATH: ${{ inputs.csv_path }}
+      run: |
+        args=(
+          --output "${{ inputs.output_path }}"
+          --csv-output "${{ inputs.csv_path }}"
+          --github-output "$GITHUB_OUTPUT"
+        )
+        python3 "${{ github.action_path }}/scripts/run_grantpulse_grants.py" "${args[@]}"
